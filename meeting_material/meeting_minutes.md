@@ -1,6 +1,65 @@
 # Meeting Minutes
 
+# 2026/11/19
+**Date: 11/19/2026**  
+**Time: 9AM**  
 
+
+## 1. What We Discussed
+
+### Progress Updates
+
+- Reproduction of Smith's work, including his GEV approach and POT approach.
+  1. The result is slightly different, consider the data difference.
+  2. When not include 2021 temperature in fitting the traditional MLE method's result have the upper bound
+  still lower than the event (2021) TXx in both approach.
+  3. Use Bayesian method which set prior as uniform and MCMC, the upper bound can cover the event
+  but should consider if the result is convincing. 
+  4. The choice of threshold is different by time, depend on day-of-year and year.
+- Workflow produced, recording the done work and on-go work.
+
+
+### Research Results / Materials Presented
+
+-  POT approach on PNW heatwave data (ERA5 only), the reproduction on Smith's results. 
+
+### Main Discussion Points
+
+- The results of reproduction.
+
+### Questions and Concerns
+
+- 
+
+## 2. What We Decided
+
+### Decisions
+
+- Probably change the question to "Given the weather situation like this one, how much hotter did human influence make this ".
+
+### Advisor’s Feedback and Recommendations
+
+- In the structure of Smith's model, GMST is added as a time covariant in location parameter ($\mu$),
+consider in adding in $\sigma$ and $\xi$
+- Do GoF?
+- For MCMC, check trace plot and convergence on each chain.
+- Do model selection, see if we should include more covariant. (Method in zhang2024leveraging).
+
+
+### Changes to the Research Plan or Methods
+
+- See Feedback and Recommendation.
+
+## 3. What to Do Next
+
+| Action Item | Responsible Person | Deadline | Status |
+|---|---|---|---|
+| Upadate the fitting model  | Siyan  | ASAP |-ing |
+| Change the question and explore on that | Siyan | this week | |
+| target paper submission on 2027/03 | Siyan | long term | gaining data |
+|  |  |  | |
+
+# 2026/11/12
 **Date: 11/12/2026**  
 **Time: 1:30PM**  
 
