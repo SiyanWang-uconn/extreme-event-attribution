@@ -39,6 +39,7 @@
 
 ### Advisor’s Feedback and Recommendations
 
+- Add comparison on the upper bound between GEV approach and POT approach for showing update.
 - In the structure of Smith's model, GMST is added as a time covariant in location parameter ($\mu$),
 consider in adding in $\sigma$ and $\xi$
 - Do GoF?
