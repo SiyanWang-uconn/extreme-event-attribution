@@ -6,10 +6,10 @@ Paths and settings are at the top; no command-line arguments are required.
 
 | Main script | Role | Output location under Results/ |
 | --- | --- | --- |
-| ERA5_Smith_PNW_GEV_MLE.R | Annual GEV with/without 2021; Table 0.1 | ERA5_Smith_PNW_GEV_MLE/ |
-| ERA5_Smith_PNW_GEV_MCMC.R | GEV posterior risks/endpoints; Section 0.6.1 | ERA5_Smith_PNW_GEV_MCMC/ |
-| ERA5_Smith_PNW_POT_MLE.R | Seasonal PP MLE; Section 0.6.2 | ERA5_Smith_PNW_POT_MLE/ |
-| ERA5_Smith_PNW_POT_MCMC.R | Seasonal PP posterior; Table 0.2 | ERA5_Smith_PNW_POT_MCMC/ |
+| GEV/ERA5_Smith_PNW_GEV_MLE.R | Annual GEV with/without 2021; Table 0.1 | ERA5_Smith_PNW_GEV_MLE/ |
+| GEV/ERA5_Smith_PNW_GEV_MCMC.R | GEV posterior risks/endpoints; Section 0.6.1 | ERA5_Smith_PNW_GEV_MCMC/ |
+| POT/ERA5_Smith_PNW_POT_MLE.R | Seasonal PP MLE; Section 0.6.2 | ERA5_Smith_PNW_POT_MLE/ |
+| POT/ERA5_Smith_PNW_POT_MCMC.R | Seasonal PP posterior; Table 0.2 | ERA5_Smith_PNW_POT_MCMC/ |
 
 Shared helpers are in helpers/. NOTES.md files explain method choices and limits.
 All source paths use Code/smith_reproduce. Inputs and saved results/checkpoints

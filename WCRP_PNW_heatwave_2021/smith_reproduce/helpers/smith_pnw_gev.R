@@ -138,6 +138,10 @@ smith_gev_gof <- function(model, case) {
   b <- model$coef
   mu <- b[1] + b[2] * (model$data$gmst - model$g0)
   u <- exp(-exp(smith_gev_log_hazard(model$data$txx, mu, b[3], b[4])))
+  smith_gev_pit_gof(u, case)
+}
+
+smith_gev_pit_gof <- function(u, case) {
   n <- length(u)
   sorted <- sort(pmin(pmax(u, .Machine$double.eps), 1 - .Machine$double.eps))
   i <- seq_len(n)

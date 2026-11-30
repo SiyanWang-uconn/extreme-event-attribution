@@ -8,7 +8,7 @@
 
 ## Scope of this document
 
-This report explains the actual reproduction in ERA5_Smith_PNW_POT_MLE.R and helpers/smith_pnw_pot.R, section by section. It describes the saved MLE run from 17 November 2026. No model is refitted in preparing this document. The separate Bayesian implementation and the earlier fixed-threshold POT analysis are outside its numerical scope.
+This report explains the actual reproduction in POT/ERA5_Smith_PNW_POT_MLE.R and helpers/smith_pnw_pot.R, section by section. It describes the saved MLE run from 17 November 2026. No model is refitted in preparing this document. The separate Bayesian implementation and the earlier fixed-threshold POT analysis are outside its numerical scope.
 
 The target is Smith's Section 0.6.2: a seasonal nonstationary point-process (PP) model fitted to declustered daily temperature extremes from 1950-2020. The existing regional ERA5 series and smoothed GMST are used. The 2021 data supply an evaluation temperature and prediction season, and are excluded from fitting.
 
@@ -426,7 +426,7 @@ The reconstruction produces a coherent saved PP likelihood fit, declustered even
 
 | smith_daily_parameters | Produce daily parameters and endpoint summaries. |
 
-The main script is Code/smith_reproduce/ERA5_Smith_PNW_POT_MLE.R. Its only analysis helper is Code/smith_reproduce/helpers/smith_pnw_pot.R. Saved numerical inputs to this report are in Results/ERA5_Smith_PNW_POT_MLE; the RDS snapshot also preserves settings, fitting data, coverage, threshold model, clusters, fitted model and scenario data.
+The main script is Code/smith_reproduce/POT/ERA5_Smith_PNW_POT_MLE.R. Its only analysis helper is Code/smith_reproduce/helpers/smith_pnw_pot.R. Saved numerical inputs to this report are in Results/ERA5_Smith_PNW_POT_MLE; the RDS snapshot also preserves settings, fitting data, coverage, threshold model, clusters, fitted model and scenario data.
 
 ## Interpretation limits that affect reproduction
 
