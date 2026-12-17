@@ -17,6 +17,12 @@ prediction_year <- 2021L
 counterfactual_cooling_C <- 1.2
 quantile_tau <- 0.90
 threshold_harmonic_order <- 2L
+# Run sections 1, 2 and 9 for the threshold study without writing results.
+tau_grid <- c(0.85, 0.8625, 0.875, 0.8875, 0.90,
+              0.9125, 0.925, 0.9375, 0.95, 0.975)
+tau_gof_bootstrap_reps <- 99L
+tau_gof_seed <- 1204L
+tau_forward_stop_alpha <- 0.05
 
 
 library(texmex)
@@ -43,7 +49,6 @@ stopifnot(file.exists(daily_file), file.exists(gmst_file),
           fit_start_year < fit_end_year, fit_end_year < prediction_year,
           counterfactual_cooling_C > 0, npy > 0,
           length(initial_shapes) > 0, all(is.finite(initial_shapes)))
-dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
 # ============================================================================
 # 2. Read existing ERA5/GMST and audit the 1950-2020 fitting seasons
@@ -80,7 +85,7 @@ threshold_coefficients
 # ============================================================================
 # 4. Ferro-Segers intervals declustering through texmex
 # ============================================================================
-# Apply EI to TX-u(t) at zero to accommodate the varying temperature threshold.
+# Pass daily thresholds directly to texmex and split clusters at year boundaries.
 # Automatic intervals clustering replaces the earlier fixed three-day runs rule.
 # Retain the highest actual TX in each cluster and discard nonpeak exceedances
 # from the event term only. All observation days remain in the exposure integral.
@@ -89,6 +94,7 @@ peaks <- declustered$peaks
 extremal_index_summary <- declustered$summary
 extremal_index_summary
 peaks
+dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 write.csv(peaks, file.path(output_dir, "declustered_peaks.csv"), row.names = FALSE)
 write.csv(extremal_index_summary, file.path(output_dir, "extremal_index.csv"), row.names = FALSE)
 
@@ -184,4 +190,66 @@ saveRDS(list(settings = settings, model = model, coverage = coverage,
              factual = factual, counterfactual = counterfactual, results = results,
              endpoint_summary = endpoint_summary),
         file.path(output_dir, "smith_pnw_pot_mle.rds"))
+
+# ============================================================================
+# 9. Compare conditional thresholds and assess the resulting peak processes
+# ============================================================================
+# Bhuyan et al. (2023), Section 3.1.1, DOI 10.1093/jrsssc/qlad080.
+# Rearrange fitted quantiles on each observed day if the curves cross.
+# ForwardStop uses only magnitude GoF. Occurrence is checked separately.
+# The bootstrap conditions on each threshold and simulates the fitted peak
+# process. It does not regenerate daily temperatures or redo declustering.
+stopifnot(length(tau_grid) > 1L, all(is.finite(tau_grid)),
+          all(tau_grid > 0 & tau_grid < 1), all(diff(tau_grid) > 0),
+          tau_gof_bootstrap_reps >= 1L)
+tau_thresholds <- vapply(tau_grid, function(tau) {
+  smith_threshold(fit_data, tau, threshold_harmonic_order)$threshold
+}, numeric(nrow(fit_data)))
+crossing_days <- apply(tau_thresholds, 1L, function(u) any(diff(u) < 0))
+if (any(crossing_days)) {
+  tau_thresholds[crossing_days, ] <-
+    t(apply(tau_thresholds[crossing_days, , drop = FALSE], 1L, sort))
+}
+tau_crossing_days <- sum(crossing_days)
+colnames(tau_thresholds) <- as.character(tau_grid)
+
+set.seed(tau_gof_seed)
+tau_fits <- setNames(lapply(seq_along(tau_grid), function(i) {
+  message("Fitting and checking tau = ", tau_grid[i])
+  u <- tau_thresholds[, i]
+  tryCatch({
+    clusters <- smith_decluster(fit_data, u)
+    fit <- smith_fit_pp(fit_data, u, clusters$peaks, npy,
+                        optimizer_maxit, initial_shapes)
+    gof <- smith_pp_gof(fit, fit_data, u, clusters$peaks, tau_gof_bootstrap_reps)
+    list(clusters = clusters, model = fit, gof = gof, error = NA_character_)
+  }, error = function(e) list(error = conditionMessage(e)))
+}), as.character(tau_grid))
+
+tau_diagnostics <- do.call(rbind, lapply(seq_along(tau_grid), function(i) {
+  z <- tau_fits[[i]]
+  checks <- c("magnitude_AD", "annual_count", "daily_timing", "within_season_gap")
+  data.frame(tau = tau_grid[i], check = checks,
+             peaks = if (is.null(z$clusters)) NA_integer_ else nrow(z$clusters$peaks),
+             xi = if (is.null(z$model)) NA_real_ else unname(z$model$coef["xi"]),
+             gmst_slope = if (is.null(z$model)) NA_real_ else
+               unname(z$model$coef["mu_gmst_centered"]),
+             statistic = unname(z$gof$statistic[checks]) %||% NA_real_,
+             p_lower = unname(z$gof$p_lower[checks]) %||% NA_real_,
+             p_upper = unname(z$gof$p_upper[checks]) %||% NA_real_,
+             failed_refits = z$gof$failed_refits %||% NA_integer_,
+             error = z$error)
+}))
+tau_magnitude <- subset(tau_diagnostics, check == "magnitude_AD")
+tau_selected <- NA_real_
+if (all(is.finite(tau_magnitude$p_lower))) {
+  selection_at_lower_p <- smith_forward_stop(tau_magnitude$p_lower, tau_forward_stop_alpha)
+  selection_at_upper_p <- smith_forward_stop(tau_magnitude$p_upper, tau_forward_stop_alpha)
+  if (identical(selection_at_lower_p, selection_at_upper_p)) {
+    tau_selected <- tau_grid[selection_at_lower_p]
+  }
+}
+tau_crossing_days
+tau_diagnostics
+tau_selected
 

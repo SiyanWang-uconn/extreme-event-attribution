@@ -141,6 +141,26 @@ smith_gev_gof <- function(model, case) {
   smith_gev_pit_gof(u, case)
 }
 
+# Observed KS calculation from Richard L. Smith's Rcode4.txt, gev.test().
+# https://rls.sites.oasis.unc.edu/s834-2023/Data/Rcode4.txt
+smith_original_gev_ks <- function(xdat, fit) {
+  mu <- fit$vals[, 1]
+  sigma <- fit$vals[, 2]
+  xi <- fit$vals[, 3]
+  u <- sort(exp(-(1 + xi * (xdat - mu) / sigma)^(-1 / xi)), na.last = TRUE)
+  stopifnot(length(xdat) == nrow(fit$vals), all(is.finite(u)), all(xi != 0))
+  n <- length(u)
+  max(c(seq_len(n) / n - u, u - (seq_len(n) - 1) / n))
+}
+
+# Single-start baseline fit used by Smith's gev.test in Rcode4.txt.
+# The observed historical sample supplies the starts for every refit.
+smith_original_gof_fit <- function(y, gmst, historical_txx) {
+  ismev::gev.fit(y, ydat = matrix(gmst), mul = 1,
+    muinit = c(mean(historical_txx), 0), siginit = 1.5 * sd(historical_txx),
+    shinit = -0.1, method = "Nelder-Mead", maxit = 10000, show = FALSE)
+}
+
 smith_gev_pit_gof <- function(u, case) {
   n <- length(u)
   sorted <- sort(pmin(pmax(u, .Machine$double.eps), 1 - .Machine$double.eps))
