@@ -1,5 +1,62 @@
 # Meeting Minutes
 
+# 2026/12/03
+
+**Date: 12/03/2026**  
+**Time: 9AM**
+
+## 1. What We Discussed
+
+### Progress Updates
+
+- Compared annual GEV and seasonal POT upper bounds and fitted a GEV model with GMST in both location and log-scale.
+- Ran bootstrap goodness-of-fit tests and a small simulation to check the KS test.
+- Reviewed the GEV and POT MCMC chains and compared the POT implementation with Smith's original code.
+  : Converge.
+
+
+### Research Results / Materials Presented
+
+- The November 28 report showed that the GEV and POT upper bounds fitted through 2020 were 34.73 °C and 36.02 °C, respectively. The 2021 maximum was 39.52 °C.
+- Adding GMST to log-scale lowered the GEV upper bound to 34.56 °C. None of the three bootstrap tests rejected either GEV model at 5% for 1950–2020.
+- The POT chains mixed more slowly than the GEV chains. Rare-event probability estimates remained imprecise.
+
+### Main Discussion Points
+
+- 
+
+### Questions and Concerns
+
+Open questions before the meeting
+
+- Why did neither GEV model show significant lack of fit when both upper bounds fell below the 2021 maximum?
+- How much does using 121 versus 365 days per year affect the POT results?
+- How should we choose the quantile level for a seasonally varying POT threshold?
+
+## 2. What We Decided
+
+### Decisions
+
+- 
+
+### Advisor’s Feedback and Recommendations
+
+- Advisor is concerning the reasonability of the PIT process in GOF.
+- Why choosing the $\tau=0.9$ as the quantile in threshold selection. Check reasonability or justify.
+- Try more covariates.
+
+### Changes to the Research Plan or Methods
+
+- How could the upper endpoint can be higher?
+
+## 3. What to Do Next
+
+| Action Item | Responsible Person | Deadline | Status |
+|---|---|---|---|
+| Have more covariate in model  | Siyan  | ASAP |-ing |
+| Justify 0.9 | Siyan | this week | |
+| target paper submission on 2027/03 | Siyan | long term | gaining data |
+
 # 2026/11/19
 **Date: 11/19/2026**  
 **Time: 9AM**  
