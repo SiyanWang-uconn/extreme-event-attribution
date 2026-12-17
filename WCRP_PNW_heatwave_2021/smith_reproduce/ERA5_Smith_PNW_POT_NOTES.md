@@ -1,6 +1,6 @@
 # Smith PNW POT: MLE reproduction stage
 
-Run `ERA5_Smith_PNW_POT_MLE.R` section by section in RStudio. It uses only the new
+Run `POT/ERA5_Smith_PNW_POT_MLE.R` section by section in RStudio. It uses only the new
 `Code/smith_reproduce/helpers/smith_pnw_pot.R` helper. No earlier scripts/helpers are modified.
 The script creates numerical outputs only when you execute it.
 

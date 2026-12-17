@@ -1,6 +1,6 @@
 # Smith PNW GEV reconstruction
 
-Run ERA5_Smith_PNW_GEV_MLE.R, then ERA5_Smith_PNW_GEV_MCMC.R section by section
+Run GEV/ERA5_Smith_PNW_GEV_MLE.R, then GEV/ERA5_Smith_PNW_GEV_MCMC.R section by section
 in RStudio. Implementation and the authorized 2026-11-18 MLE/MCMC pilot are now complete.
 Existing regional ERA5 daily Tmax and prepared GMST are used, not the exact KNMI
 releases in Smith, revised April 18 2025, Section 0.6.1.

@@ -1,6 +1,6 @@
 # Smith Table 0.2: MCMC reconstruction
 
-Use the new `ERA5_Smith_PNW_POT_MCMC.R` main script section by section in RStudio.
+Use the new `POT/ERA5_Smith_PNW_POT_MCMC.R` main script section by section in RStudio.
 It reads the existing `smith_pnw_pot_mle.rds`; it does not rerun or edit MLE code.
 It sources the existing PP definitions and the new `helpers/smith_pnw_mcmc.R`.
 Only the posterior R package is additionally required; it is already installed.

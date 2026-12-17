@@ -99,29 +99,24 @@ smith_threshold <- function(d, tau, harmonic_order) {
 }
 
 smith_decluster <- function(d, threshold) {
-  # Standardize the exceedance decision, not the physical temperature scale.
-  # Concatenate complete seasonal windows for the intervals estimate; this
-  # convention is explicit because the paper does not specify winter handling.
-  # Cluster boundaries are always forced between years after automatic clustering.
-  residual <- d$tx - threshold
-  ei <- texmex::extremalIndex(residual, threshold = 0)
+  ei <- texmex::extremalIndex(d$tx, threshold = threshold)
   dc <- texmex::declust(ei)
-  index <- as.integer(dc$exceedanceTimes)
-  stopifnot(identical(index, which(residual > 0)), length(index) == length(dc$clusters))
-  groups <- interaction(d$year[index], dc$clusters, drop = TRUE)
-  peaks <- do.call(rbind, lapply(split(index, groups), function(ii) {
-    # Select the highest actual temperature, not the largest threshold residual.
-    p <- ii[which.max(d$tx[ii])]
-    data.frame(row = p, year = d$year[p], date = d$date[p],
-               tx = d$tx[p], threshold = threshold[p], excess = residual[p],
-               start_date = min(d$date[ii]), end_date = max(d$date[ii]),
-               exceedance_days = length(ii))
-  }))
-  peaks <- peaks[order(peaks$date), , drop = FALSE]
-  rownames(peaks) <- NULL
+
+  # Split clusters at year boundaries before selecting the hottest day.
+  i <- as.integer(dc$exceedanceTimes)
+  groups <- split(i, list(dc$clusters, d$year[i]), drop = TRUE)
+  p <- sapply(groups, function(j) j[which.max(d$tx[j])])
+
+  peaks <- data.frame(
+    row = p, year = d$year[p], date = d$date[p], tx = d$tx[p],
+    threshold = threshold[p], excess = d$tx[p] - threshold[p],
+    start_date = d$date[sapply(groups, min)],
+    end_date = d$date[sapply(groups, max)],
+    exceedance_days = lengths(groups), row.names = NULL
+  )
   stopifnot(nrow(peaks) > 12L)
   summary <- data.frame(extremal_index = ei$EIintervals,
-                        automatic_gap_days = dc$r, exceedance_days = length(index),
+                        automatic_gap_days = dc$r, exceedance_days = length(i),
                         clusters_before_year_split = dc$nClusters,
                         retained_clusters = nrow(peaks),
                         time_axis = "Concatenated seasons; clusters split at year boundaries")
@@ -134,8 +129,7 @@ smith_design <- function(d) {
        sigma = cbind(intercept = 1, sin1 = d$sin1, cos1 = d$cos1))
 }
 
-smith_parameters <- function(coef, d) {
-  design <- smith_design(d)
+smith_parameters <- function(coef, d, design = smith_design(d)) {
   list(mu = drop(design$mu %*% coef[1:6]),
        sigma = drop(design$sigma %*% coef[7:9]), xi = unname(coef[10]))
 }
@@ -158,16 +152,17 @@ smith_log_sum <- function(x) {
   m + log(sum(exp(x - m)))
 }
 
-smith_nll <- function(coef, d, threshold, peak_rows, npy) {
+smith_nll <- function(coef, d, threshold, peak_rows, npy,
+                      peak_tx = d$tx[peak_rows], design = smith_design(d)) {
   # Same Poisson likelihood as pp.fit, with daily exposure 1/npy and a stable
   # xi=0 limit. No extremal-index multiplier is applied after declustering.
   if (any(!is.finite(coef))) return(1e100)
-  p <- smith_parameters(coef, d)
+  p <- smith_parameters(coef, d, design)
   if (any(!is.finite(p$sigma)) || any(p$sigma <= 0)) return(1e100)
   hu <- 1 + p$xi * (threshold - p$mu) / p$sigma
   if (any(!is.finite(hu)) || any(hu <= 0)) return(1e100)
   log_a <- smith_log_tail(threshold, p$mu, p$sigma, p$xi)
-  z <- (d$tx[peak_rows] - p$mu[peak_rows]) / p$sigma[peak_rows]
+  z <- (peak_tx - p$mu[peak_rows]) / p$sigma[peak_rows]
   if (abs(p$xi) < 1e-7) {
     log_intensity <- -log(p$sigma[peak_rows]) - z
   } else {
@@ -226,6 +221,95 @@ smith_fit_pp <- function(d, threshold, peaks, npy, maxit, shapes) {
   if (best$mle[10] <= -0.5)
     warning("Shape <= -0.5: the MLE is retained, but ordinary Hessian intervals are not reported.")
   list(fit = best, audit = audit, coef = best$mle, npy = npy, checked_nll = checked)
+}
+
+smith_pp_diagnostics <- function(coef, d, threshold, rows, tx, npy, design) {
+  p <- smith_parameters(coef, d, design)
+  log_tail <- smith_log_tail(threshold, p$mu, p$sigma, p$xi)
+  rate <- exp(log_tail) / npy
+  log_survival <- smith_log_tail(tx, p$mu[rows], p$sigma[rows], p$xi) -
+    log_tail[rows]
+  pit <- -expm1(log_survival)
+  n <- length(pit)
+  weights <- 2 * seq_len(n) - 1
+  ordered <- order(pit)
+  ad <- -n - sum(weights * (log(pit[ordered]) +
+                              rev(log_survival[ordered]))) / n
+
+  daily_count <- tabulate(rows, nbins = nrow(d))
+  years <- rowsum(cbind(observed = daily_count, expected = rate), d$year)
+  count_stat <- sum((years[, "observed"] - years[, "expected"])^2 /
+                      years[, "expected"])
+  # Compare calendar-day event distributions on their original discrete grid.
+  timing_stat <- max(abs(cumsum(daily_count) / n - cumsum(rate) / sum(rate)))
+  integrated_rate <- cumsum(rate)
+  within_season <- diff(d$year[rows]) == 0
+  gaps <- diff(integrated_rate[rows])[within_season]
+  gap_stat <- if (length(gaps)) {
+    gap_pit <- sort(-expm1(-gaps))
+    grid <- seq_along(gap_pit) / length(gap_pit)
+    max(grid - gap_pit, gap_pit - grid + 1 / length(gap_pit))
+  } else NA_real_
+  list(statistic = c(magnitude_AD = ad, annual_count = count_stat,
+                     daily_timing = timing_stat, within_season_gap = gap_stat),
+       pit = data.frame(date = d$date[rows], gmst = d$gmst[rows], pit = pit),
+       annual_counts = years, rate = rate)
+}
+
+smith_pp_gof <- function(model, d, threshold, peaks, n_boot) {
+  design <- smith_design(d)
+  observed <- smith_pp_diagnostics(model$coef, d, threshold, peaks$row,
+                                    peaks$tx, model$npy, design)
+  p <- smith_parameters(model$coef, d, design)
+  gp_scale <- p$sigma + p$xi * (threshold - p$mu)
+
+  # Rescale the seasonal regression coordinates for the bootstrap optimizer.
+  # Both optimizer designs span the corresponding original design exactly.
+  mu_basis <- qr.R(qr(design$mu)) / sqrt(nrow(d))
+  sigma_basis <- qr.R(qr(design$sigma)) / sqrt(nrow(d))
+  to_coef <- function(b) c(backsolve(mu_basis, b[1:6]),
+                          backsolve(sigma_basis, b[7:9]), b[10])
+  start <- c(drop(mu_basis %*% model$coef[1:6]),
+             drop(sigma_basis %*% model$coef[7:9]), p$xi)
+
+  # Simulate the fitted peak process at a fixed estimated threshold. The daily
+  # Poisson design allows coincident simulated peaks and keeps their marks separate.
+  simulated <- replicate(n_boot, {
+    n <- stats::rpois(1, sum(observed$rate))
+    rows <- sort(sample.int(nrow(d), n, replace = TRUE, prob = observed$rate))
+    e <- stats::rexp(n)
+    excess <- gp_scale[rows] *
+      if (abs(p$xi) < 1e-7) e else expm1(p$xi * e) / p$xi
+    tx <- threshold[rows] + excess
+    objective <- function(b) {
+      smith_nll(to_coef(b), d, threshold, rows, model$npy, tx, design)
+    }
+    tryCatch({
+      fit <- stats::optim(start, objective, method = "BFGS",
+                          control = list(maxit = 500, reltol = 1e-9))
+      if (n == 0L || fit$convergence != 0L || fit$value >= 1e100) {
+        stop("Bootstrap PP refit failed.")
+      }
+      smith_pp_diagnostics(to_coef(fit$par), d, threshold, rows, tx,
+                           model$npy, design)$statistic
+    }, error = function(e) observed$statistic * NA_real_)
+  })
+  valid <- apply(is.finite(simulated), 2L, all)
+  # Bound the p-value by assigning all failed draws to either side of the
+  # observed statistic.
+  exceedances <- rowSums(simulated[, valid, drop = FALSE] >= observed$statistic)
+  observed$p_lower <- (1 + exceedances) / (1 + n_boot)
+  observed$p_upper <- (1 + exceedances + sum(!valid)) / (1 + n_boot)
+  observed$failed_refits <- sum(!valid)
+  observed$simulated <- simulated
+  observed
+}
+
+smith_forward_stop <- function(p, alpha) {
+  stopifnot(length(p) > 0L, all(is.finite(p)), all(p >= 0 & p <= 1),
+            length(alpha) == 1L, is.finite(alpha), alpha > 0, alpha < 1)
+  reject_through <- max(c(0L, which(cumsum(-log1p(-p)) / seq_along(p) <= alpha)))
+  if (reject_through == length(p)) NA_integer_ else reject_through + 1L
 }
 
 smith_expected_count <- function(coef, d, temperature, npy) {
