@@ -1,5 +1,5 @@
 # Q4, study A. Marginal PIT distributions for stationary GEV samples.
-# Run sections in order in RStudio. Only base and recommended packages are used.
+# Set project_root to your local repository path before running the sections in order in RStudio. Only base and recommended packages are used.
 
 # ---- 1. Settings ----
 project_root <- "C:/Users/siyan/WCRP/wcrp_common_attribution_assessment"
