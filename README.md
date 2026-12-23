@@ -45,3 +45,6 @@ Make PNW code and progress-summary changes in the [WCRP source repository](https
 A push to WCRP `main` that changes `Code/` triggers the one-way sync into
 `WCRP_PNW_heatwave_2021/` here. The PNW project README describes the update
 steps and links to the shared research progress record.
+
+Check the [sync history](https://github.com/SiyanWang-uconn/wcrp_attribution/actions/workflows/sync-pnw-code.yml)
+to see whether a WCRP update reached this repository.
