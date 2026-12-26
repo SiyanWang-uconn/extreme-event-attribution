@@ -34,6 +34,7 @@ distribution.
 
 - Analyze if PIT of non-stationary GEV can still follow uniform distribution.
 - The $\tau$ selection now only consider ForwardStop on AD test results, but we considered more index. Should consider them in ForwardStop, find a way combining the p-value.
+- Also, do as many bootstrap as possible on p-value.
 - Consider different drought and ENSO index. (SOI index)
 
 ### Advisor’s Feedback and Recommendations
