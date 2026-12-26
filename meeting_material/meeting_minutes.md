@@ -1,5 +1,59 @@
 # Meeting Minutes
 
+# 2026/12/18
+
+**Date: 12/18/2026**  
+**Time: 9AM**
+
+## 1. What We Discussed
+
+### Progress Updates
+
+- Justify $\tau=0.9$ is the best quantile on threshold selection
+- Verified on stationary circumstance, PIT of estimated parameters GEV distribution can asymptotically follow uniform
+distribution.
+- Added more covariates. ENSO, drought index, while no significant improvement on end points.
+
+
+### Research Results / Materials Presented
+
+- See weekly report 12-18.
+
+### Main Discussion Points
+
+- 
+
+### Questions and Concerns
+
+- 
+
+
+## 2. What We Decided
+
+### Decisions
+
+- Analyze if PIT of non-stationary GEV can still follow uniform distribution.
+- The $\tau$ selection now only consider ForwardStop on AD test results, but we considered more index. Should consider them in ForwardStop, find a way combining the p-value.
+- Consider different drought and ENSO index. (SOI index)
+
+### Advisor’s Feedback and Recommendations
+
+- Understand how fitting GPD distribution can impact the parameter estimation of GEV.
+- Use less AI tools and understand the details of code.
+
+### Changes to the Research Plan or Methods
+
+- How could the upper endpoint can be higher?
+
+## 3. What to Do Next
+
+| Action Item | Responsible Person | Deadline | Status |
+|---|---|---|---|
+| Have more covariate index in model  | Siyan  | ASAP |-ing |
+| Combining p-value on Forward-Stop | Siyan | this week | |
+| target paper submission on 2027/03 | Siyan | long term | gaining data |
+
+
 # 2026/12/03
 
 **Date: 12/03/2026**  
