@@ -20,8 +20,9 @@ threshold_harmonic_order <- 2L
 # Run sections 1, 2 and 9 for the threshold study without writing results.
 tau_grid <- c(0.85, 0.8625, 0.875, 0.8875, 0.90,
               0.9125, 0.925, 0.9375, 0.95, 0.975)
-tau_gof_bootstrap_reps <- 99L
+tau_gof_bootstrap_reps <- 9999L
 tau_gof_seed <- 1204L
+tau_n_cores <- 5L  # Five workers for ten thresholds. Set to 1L for serial runs.
 tau_forward_stop_alpha <- 0.05
 
 
@@ -196,7 +197,7 @@ saveRDS(list(settings = settings, model = model, coverage = coverage,
 # ============================================================================
 # Bhuyan et al. (2023), Section 3.1.1, DOI 10.1093/jrsssc/qlad080.
 # Rearrange fitted quantiles on each observed day if the curves cross.
-# ForwardStop uses only magnitude GoF. Occurrence is checked separately.
+# Compare three combined GoF rules with magnitude-only ForwardStop in Section 9b.
 # The bootstrap conditions on each threshold and simulates the fitted peak
 # process. It does not regenerate daily temperatures or redo declustering.
 stopifnot(length(tau_grid) > 1L, all(is.finite(tau_grid)),
@@ -213,8 +214,9 @@ if (any(crossing_days)) {
 tau_crossing_days <- sum(crossing_days)
 colnames(tau_thresholds) <- as.character(tau_grid)
 
-set.seed(tau_gof_seed)
-tau_fits <- setNames(lapply(seq_along(tau_grid), function(i) {
+fit_one_tau <- function(i, tau_streams) {
+  # Assign streams by grid position so worker scheduling cannot change draws.
+  assign(".Random.seed", tau_streams[[i]], envir = .GlobalEnv)
   message("Fitting and checking tau = ", tau_grid[i])
   u <- tau_thresholds[, i]
   tryCatch({
@@ -224,7 +226,50 @@ tau_fits <- setNames(lapply(seq_along(tau_grid), function(i) {
     gof <- smith_pp_gof(fit, fit_data, u, clusters$peaks, tau_gof_bootstrap_reps)
     list(clusters = clusters, model = fit, gof = gof, error = NA_character_)
   }, error = function(e) list(error = conditionMessage(e)))
-}), as.character(tau_grid))
+}
+
+run_tau_grid <- function(workers) {
+  stopifnot(length(workers) == 1L, is.finite(workers), workers >= 1L,
+            workers == floor(workers))
+  workers <- min(workers, length(tau_grid))
+  message("Checking ", length(tau_grid), " thresholds with ", workers, " worker(s)")
+  old_kind <- RNGkind()
+  old_seed <- get0(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+  on.exit({
+    do.call(RNGkind, as.list(old_kind))
+    if (is.null(old_seed)) {
+      rm(".Random.seed", envir = .GlobalEnv)
+    } else {
+      assign(".Random.seed", old_seed, envir = .GlobalEnv)
+    }
+  }, add = TRUE)
+  set.seed(tau_gof_seed, kind = "L'Ecuyer-CMRG")
+  tau_streams <- vector("list", length(tau_grid))
+  tau_streams[[1L]] <- .Random.seed
+  for (i in seq_along(tau_grid)[-1L]) {
+    tau_streams[[i]] <- parallel::nextRNGStream(tau_streams[[i - 1L]])
+  }
+  if (workers == 1L) {
+    return(lapply(seq_along(tau_grid), fit_one_tau, tau_streams = tau_streams))
+  }
+
+  cl <- parallel::makePSOCKcluster(workers)
+  on.exit(parallel::stopCluster(cl), add = TRUE)
+  parallel::clusterExport(cl, c(
+    "project_root", "fit_data", "tau_grid", "tau_thresholds", "npy",
+    "optimizer_maxit", "initial_shapes", "tau_gof_bootstrap_reps"
+  ), envir = environment())
+  parallel::clusterEvalQ(cl, {
+    library(texmex)
+    source(file.path(project_root, "Code", "smith_reproduce", "helpers",
+                     "smith_pnw_pot.R"))
+    NULL
+  })
+  parallel::parLapplyLB(cl, seq_along(tau_grid), fit_one_tau,
+                        tau_streams = tau_streams, chunk.size = 1L)
+}
+
+tau_fits <- setNames(run_tau_grid(tau_n_cores), as.character(tau_grid))
 
 tau_diagnostics <- do.call(rbind, lapply(seq_along(tau_grid), function(i) {
   z <- tau_fits[[i]]
@@ -240,16 +285,45 @@ tau_diagnostics <- do.call(rbind, lapply(seq_along(tau_grid), function(i) {
              failed_refits = z$gof$failed_refits %||% NA_integer_,
              error = z$error)
 }))
-tau_magnitude <- subset(tau_diagnostics, check == "magnitude_AD")
-tau_selected <- NA_real_
-if (all(is.finite(tau_magnitude$p_lower))) {
-  selection_at_lower_p <- smith_forward_stop(tau_magnitude$p_lower, tau_forward_stop_alpha)
-  selection_at_upper_p <- smith_forward_stop(tau_magnitude$p_upper, tau_forward_stop_alpha)
-  if (identical(selection_at_lower_p, selection_at_upper_p)) {
-    tau_selected <- tau_grid[selection_at_lower_p]
-  }
-}
+
+# ============================================================================
+# 9b. Compare ForwardStop selections without refitting
+# ============================================================================
+# To reuse a saved run, run Section 1, uncomment the load line, then run 9b and 10.
+# load(file.path(output_dir, "tau_selection.RData"))
+tau_selection <- forward_stop(tau_grid, tau_fits, tau_forward_stop_alpha)
+tau_selected <- tau_selection$selected
+tau_forward_stop <- tau_selection$details
 tau_crossing_days
 tau_diagnostics
+tau_forward_stop
 tau_selected
+
+# ============================================================================
+# 10. Save the completed threshold study from the current RStudio session
+# ============================================================================
+# Run after Section 9b. No models are refitted here.
+tau_save_dir <- output_dir
+tau_files <- c("tau_selection.RData", "tau_fits.rds", "tau_diagnostics.csv",
+               "tau_selected.csv", "tau_forward_stop.csv")
+if (any(file.exists(file.path(tau_save_dir, tau_files)))) {
+  # Keep earlier runs intact and group the new files together.
+  tau_save_dir <- file.path(output_dir, format(Sys.time(), "tau_%Y%m%d_%H%M%S"))
+}
+if (!dir.exists(tau_save_dir)) dir.create(tau_save_dir, recursive = TRUE)
+stopifnot(dir.exists(tau_save_dir),
+          !any(file.exists(file.path(tau_save_dir, tau_files))))
+
+save(tau_fits, tau_diagnostics, tau_selected, tau_forward_stop, tau_thresholds, tau_grid,
+     tau_crossing_days, tau_gof_bootstrap_reps, tau_gof_seed,
+     tau_forward_stop_alpha,
+     file = file.path(tau_save_dir, "tau_selection.RData"))
+saveRDS(tau_fits, file.path(tau_save_dir, "tau_fits.rds"))
+write.csv(tau_diagnostics, file.path(tau_save_dir, "tau_diagnostics.csv"),
+          row.names = FALSE)
+write.csv(tau_selected, file.path(tau_save_dir, "tau_selected.csv"),
+          row.names = FALSE)
+write.csv(tau_forward_stop, file.path(tau_save_dir, "tau_forward_stop.csv"),
+          row.names = FALSE)
+message("Saved tau selection results in: ", normalizePath(tau_save_dir))
 

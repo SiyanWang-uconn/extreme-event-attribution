@@ -305,11 +305,68 @@ smith_pp_gof <- function(model, d, threshold, peaks, n_boot) {
   observed
 }
 
-smith_forward_stop <- function(p, alpha) {
-  stopifnot(length(p) > 0L, all(is.finite(p)), all(p >= 0 & p <= 1),
+# Combine four diagnostics within a threshold, retaining paired bootstrap draws.
+combine_gof_p <- function(gof) {
+  checks <- c("magnitude_AD", "annual_count", "daily_timing", "within_season_gap")
+  combine <- function(p) {
+    # The classical Fisher reference assumes independent uniform null p-values.
+    c(Bonferroni = min(1, length(p) * min(p)),
+      Fisher = stats::pchisq(-2 * sum(log(p)), 2 * length(p), lower.tail = FALSE),
+      bootstrap_minP = NA_real_, AD_only = unname(p[1L]))
+  }
+  if (is.null(gof)) {
+    lower <- upper <- combine(rep(NA_real_, length(checks)))
+  } else {
+    lower <- combine(gof$p_lower[checks])
+    upper <- combine(gof$p_upper[checks])
+    sim <- gof$simulated[checks, , drop = FALSE]
+    valid <- colSums(!is.finite(sim)) == 0L
+    failed <- sum(!valid)
+    # Column one is the observation. Rank each diagnostic in the upper tail.
+    x <- cbind(gof$statistic[checks], sim[, valid, drop = FALSE])
+    if (all(is.finite(x))) {
+      ranks <- lapply(seq_len(nrow(x)), function(j) {
+        rank(-x[j, ], ties.method = "max")
+      })
+      min_rank <- Reduce(pmin, ranks)
+      # Missing draws can increase each rank by at most 'failed'.
+      n <- ncol(sim) + 1L
+      lower["bootstrap_minP"] <- (1 + sum(min_rank[-1L] + failed <= min_rank[1L])) / n
+      upper["bootstrap_minP"] <- (1 + failed +
+        sum(min_rank[-1L] <= min_rank[1L] + failed)) / n
+    }
+  }
+  data.frame(method = names(lower), p_lower = unname(lower), p_upper = unname(upper))
+}
+
+# Apply ForwardStop separately to each ordered sequence. Overlapping thresholds
+# induce dependence, so alpha is a working cutoff without a proven FDR guarantee.
+forward_stop <- function(tau, fits, alpha) {
+  stopifnot(length(tau) > 0L, all(is.finite(tau)), all(diff(tau) > 0),
+            identical(names(fits), as.character(tau)),
             length(alpha) == 1L, is.finite(alpha), alpha > 0, alpha < 1)
-  reject_through <- max(c(0L, which(cumsum(-log1p(-p)) / seq_along(p) <= alpha)))
-  if (reject_through == length(p)) NA_integer_ else reject_through + 1L
+  p <- do.call(rbind, lapply(seq_along(tau), function(i) {
+    data.frame(tau = tau[i], combine_gof_p(fits[[i]]$gof))
+  }))
+  score <- function(x) cumsum(-log1p(-x)) / seq_along(x)
+  choose_tau <- function(s) {
+    if (anyNA(s)) return(NA_real_)
+    tau[max(c(0L, which(s <= alpha))) + 1L]
+  }
+  details <- lapply(unique(p$method), function(m) {
+    z <- p[p$method == m, ]
+    z$score_lower <- score(z$p_lower)
+    z$score_upper <- score(z$p_upper)
+    z
+  })
+  selected <- do.call(rbind, lapply(details, function(z) {
+    lo <- choose_tau(z$score_lower)
+    hi <- choose_tau(z$score_upper)
+    data.frame(method = z$method[1L], alpha = alpha,
+               tau_at_lower_p = lo, tau_at_upper_p = hi,
+               tau_selected = if (identical(lo, hi)) lo else NA_real_)
+  }))
+  list(selected = selected, details = do.call(rbind, details))
 }
 
 smith_expected_count <- function(coef, d, temperature, npy) {
