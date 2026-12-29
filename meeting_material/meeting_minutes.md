@@ -1,5 +1,55 @@
 # Meeting Minutes
 
+# 2026/12/30
+
+**Date: 12/30/2026**  
+**Time:**
+
+## 1. What We Discussed
+
+### Progress Updates
+
+- Completed Simulations II-A–D for the nonstationary GEV. Examined fitted PIT uniformity and dependence across years, ran a conditional bootstrap pilot, and tested sensitivity to shape, sample size and the GMST trend.
+- Compared Bonferroni, Fisher's method and bootstrap minP for combining four seasonal POT diagnostics before applying ForwardStop. Used 9,999 bootstrap refits per fixed threshold.
+- Used MLE for both the original fits and bootstrap refits in the GEV and POT analyses.
+
+### Research Results / Materials Presented
+
+- In the baseline GEV simulation, 1.57% of fitted PITs exceeded 0.99, but only one of 709,645 exceeded 0.999. The fitted PITs were dependent within each sample.
+- ForwardStop selected $\tau=0.85$ with Fisher's method, 0.8625 with Bonferroni and 0.875 with bootstrap minP. The first quantile with all four individual $p$-values above 0.05 was 0.8875.
+- See the 18–28 December weekly report for figures and diagnostic tables.
+
+### Main Discussion Points
+
+- 
+
+### Questions and Concerns
+
+- How much does the choice of estimator affect the upper tail of fitted PITs?
+- Which rule should guide threshold selection when the within-season gap test still flags a problem at $\tau=0.875$?
+
+## 2. What We Decided
+
+### Decisions
+
+- 
+
+### Advisor’s Feedback and Recommendations
+
+- 
+
+### Changes to the Research Plan or Methods
+
+- 
+
+## 3. What to Do Next
+
+| Action Item | Responsible Person | Deadline | Status |
+|---|---|---|---|
+|  |  |  |  |
+|  |  |  |  |
+|  |  |  |  |
+
 # 2026/12/18
 
 **Date: 12/18/2026**  
